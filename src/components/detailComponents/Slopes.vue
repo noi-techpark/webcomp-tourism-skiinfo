@@ -6,7 +6,26 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 <template>
   <div>
-    <div v-if="slopeColors" class="row gy-3">
+    <!-- no difficulty available for any slope: plain list, same grid as the lifts -->
+    <div v-if="slopesWithoutColor" class="row gy-3">
+      <div
+        v-for="slope in slopesWithoutColor"
+        :key="slope.Id"
+        class="col-12 col-md-6 col-lg-4"
+      >
+        <OpenClosed :is-open="slope.IsOpen">
+          <template #title>
+            <span class="fs-5 fw-bold">
+              {{ getDetail(slope).Title }}
+            </span>
+          </template>
+          <template>
+            <span>{{ getinfo(slope).join(' | ') }}</span>
+          </template>
+        </OpenClosed>
+      </div>
+    </div>
+    <div v-else-if="slopeColors" class="row gy-3">
       <div
         v-for="{ color, slopes } in slopeColors"
         :key="color"
@@ -96,22 +115,8 @@ export default Vue.extend({
       return this.slopes
         .reduce<{ color: string; slopes: ODHActivityPoiLinked[] }[]>(
           (acc, slope) => {
-            //if no color assigned assign it on other1, other2, other3
-
-            let colorCode = slope.Ratings?.Difficulty ?? 'other';
-
-            //if no difficutly given check tags
-            if (colorCode == 'other') {
-              slope.SmgTags?.find((x) => x == 'blau')
-                ? (colorCode = '2')
-                : 'other';
-              slope.SmgTags?.find((x) => x == 'rot')
-                ? (colorCode = '4')
-                : 'other';
-              slope.SmgTags?.find((x) => x == 'schwarz')
-                ? (colorCode = '6')
-                : 'other';
-            }
+            // no difficulty available (e.g. source lts) -> other
+            const colorCode = slope.Ratings?.Difficulty ?? 'other';
 
             const colorEntry = acc.find((e) => e.color === colorCode);
 
@@ -143,6 +148,12 @@ export default Vue.extend({
           );
           return color;
         });
+    },
+    slopesWithoutColor(): ODHActivityPoiLinked[] | null {
+      const groups = this.slopeColors;
+      return groups?.length === 1 && groups[0].color === 'other'
+        ? groups[0].slopes
+        : null;
     },
   },
   created() {
